@@ -37,6 +37,14 @@ import {
   verifyingAuthorLabel,
 } from './AuthorVerificationBadge'
 
+// The real player loads YouTube's iframe API over the network, so this stands in
+// for it and exposes the video ID it was given.
+vi.mock('react-youtube', () => ({
+  default: ({ videoId }: { videoId?: string }) => (
+    <div data-testid="youtube-embed" data-video-id={videoId} />
+  ),
+}))
+
 const mockUserId = 'user-123'
 
 const mockUnsentMessage: UnsentMessage = {
@@ -642,6 +650,44 @@ describe('Message', () => {
         await unverified.leave()
         await bob.leave()
       }
+    })
+  })
+
+  describe('YouTube links', () => {
+    const renderLink = (text: string) =>
+      render(
+        <MockMessage
+          message={{ ...mockReceivedMessage, text }}
+          userId={mockUserId}
+          showAuthor={false}
+        />
+      )
+
+    test.each([
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+      ['https://youtu.be/dQw4w9WgXcQ'],
+      ['https://youtu.be/dQw4w9WgXcQ?si=AbCdEfGhIjKlMnOp'],
+      ['https://youtu.be/dQw4w9WgXcQ?t=42'],
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s'],
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890'],
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ#t=42'],
+    ])('embeds only the video ID from %s', text => {
+      renderLink(text)
+
+      expect(screen.getByTestId('youtube-embed')).toHaveAttribute(
+        'data-video-id',
+        'dQw4w9WgXcQ'
+      )
+    })
+
+    test.each([
+      ['https://youtu.be/notAnId!'],
+      ['https://youtu.be/../../account'],
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQextra'],
+    ])('does not embed %s, which has no valid video ID', text => {
+      renderLink(text)
+
+      expect(screen.queryByTestId('youtube-embed')).toBeNull()
     })
   })
 })

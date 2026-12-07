@@ -94,14 +94,24 @@ const componentMap = {
 
 const spaceNeededForSideDateTooltip = 850
 
+// A YouTube video ID is 11 characters from `[A-Za-z0-9_-]`. Matching only
+// those characters keeps the rest of a link, such as the `si` param that
+// YouTube's Share button adds or a `t` start time, out of the ID.
+const youTubeLinkPatterns = [
+  /https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})(?:[&#]\S*)?$/,
+  /https:\/\/youtu\.be\/([\w-]{11})(?:[?#]\S*)?$/,
+]
+
 const getYouTubeVideoId = (videoUrl: string) => {
   const trimmedMessage = videoUrl.trim()
 
-  const matchArray =
-    trimmedMessage.match(/https:\/\/www.youtube.com\/watch\?v=(\S{8,})$/) ||
-    trimmedMessage.match(/https:\/\/youtu.be\/(\S{8,})$/)
+  for (const pattern of youTubeLinkPatterns) {
+    const [, videoId] = pattern.exec(trimmedMessage) ?? []
 
-  return matchArray?.pop()
+    if (videoId !== undefined) return videoId
+  }
+
+  return undefined
 }
 
 const isYouTubeLink = (message: IMessage) => {
